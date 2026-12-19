@@ -1,0 +1,14 @@
+<idea-plugin>
+    <id>dev.gogo.goland</id>
+    <name>GoGo Language Support</name>
+    <vendor>GoGo</vendor>
+    <description>GoGo completion and highlighting for slice pipelines, extensions, Try, partial returns, lambda expressions, conditional expressions, arrow switches and single-statement if.</description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>org.jetbrains.plugins.go</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <completion.contributor language="go" order="first" implementationClass="dev.gogo.ide.GoGoCompletion"/>
+        <annotator language="go" implementationClass="dev.gogo.ide.GoGoAnnotator"/>
+        <daemon.highlightInfoFilter implementation="dev.gogo.ide.GoGoHighlightFilter"/>
+        <highlightErrorFilter implementation="dev.gogo.ide.GoGoSyntax"/>
+    </extensions>
+</idea-plugin>

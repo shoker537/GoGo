@@ -1,0 +1,6 @@
+/.idea/
+/gogo
+/gogo.exe
+/gogo-sdk/
+*.test
+*.test.exe
