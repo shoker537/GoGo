@@ -8,7 +8,20 @@ import dev.gogo.ide.Extension.Family;
 
 import java.util.List;
 
-record Receivers(Family family, GoType type) {
+record Receivers(Family family, GoType type, Receivers element) {
+    private static final Receivers STRING = new Receivers(Family.STRING, null);
+
+    private Receivers(Family family, GoType type) {
+        this(family, type, null);
+    }
+
+    private Receivers sliceElement(PsiElement site) {
+        if (family != Family.SLICE) return null;
+        if (element != null) return element;
+        return type != null && type.getUnderlyingType(site) instanceof GoArrayOrSliceType slice
+                ? typed(slice.getType(), site) : null;
+    }
+
     // Limit recovery through incomplete PSI and circular initializers.
     private static final int MAX_DEPTH = 32;
 
@@ -21,7 +34,9 @@ record Receivers(Family family, GoType type) {
         GoType underlying = type.getUnderlyingType(site);
         if (underlying instanceof GoMapType) return new Receivers(Family.MAP, type);
         if (GoTypeUtil.isSlice(type, site)) return new Receivers(Family.SLICE, type);
-        if (GoTypeUtil.isString(type, site)) return new Receivers(Family.STRING, type);
+        if (GoTypeUtil.isString(type, site) || underlying != null && GoTypeUtil.isString(underlying, site)) {
+            return new Receivers(Family.STRING, type);
+        }
         if (GoTypeUtil.isNumericType(type, site)) return new Receivers(Family.NUMBER, type);
         return null;
     }
@@ -33,7 +48,25 @@ record Receivers(Family family, GoType type) {
         if (resolved instanceof GoTypeSpec || resolved instanceof GoImportSpec) return null;
         var known = typed(expr.getGoType(ResolveState.initial()), expr);
         if (known != null) return known;
+        if (expr instanceof GoStringLiteral) return STRING;
+        if (expr instanceof GoIndexOrSliceExpr index) {
+            var source = infer(index.getExpression(), depth - 1);
+            if (source == null) return null;
+            if (index.isIndexExpression()) return source.sliceElement(index);
+            return source.family == Family.SLICE || source.family == Family.STRING ? source : null;
+        }
         if (resolved instanceof GoVarOrConstDefinition def) {
+            // GoLand cannot infer the element type of a GoGo split() call.
+            // Only the second range variable represents a slice element.
+            if (def.getParent() instanceof GoRangeClause range) {
+                var source = infer(range.getRangeExpression(), depth - 1);
+                if (source == null || source.family != Family.SLICE) return null;
+                return switch (range.getVarDefinitionList().indexOf(def)) {
+                    case 0 -> new Receivers(Family.NUMBER, null);
+                    case 1 -> source.sliceElement(range);
+                    default -> null;
+                };
+            }
             var init = def.findExpression();
             if (def.getParent() instanceof GoVarSpec decl && decl.getExpressionList().size() == 1
                     && decl.getExpressionList().getFirst() instanceof GoCallExpr call
@@ -43,6 +76,12 @@ record Receivers(Family family, GoType type) {
                 var input = wrapped ? GoGoCalls.tryInput(call) : call;
                 if (index < 0 || input == null) return null;
                 var conversion = method(input, depth - 1);
+                if (!wrapped && index == 0 && conversion != null && conversion.name().equals("findFirst")
+                        && input.getExpression() instanceof GoReferenceExpression ref
+                        && ref.getQualifier() instanceof GoExpression receiver) {
+                    var source = infer(receiver, depth - 1);
+                    return source == null ? null : source.sliceElement(input);
+                }
                 if (index == 0 && conversion != null && conversion.name().equals("toInt")) {
                     return new Receivers(Family.NUMBER, null);
                 }
@@ -51,7 +90,8 @@ record Receivers(Family family, GoType type) {
                 return index < outputs.size() - 1 && GoGoCalls.returnsError(outputs, input)
                         ? typed(outputs.get(index), expr) : null;
             }
-            if (init instanceof GoCallExpr) return infer(init, depth - 1);
+            if (def.getParent() instanceof GoVarSpec spec && spec.getType() != null) return null;
+            if (init != null) return infer(init, depth - 1);
         }
         if (!(expr instanceof GoCallExpr call) || !(call.getExpression() instanceof GoReferenceExpression ref)
                 || !(ref.getQualifier() instanceof GoExpression receiver) || ref.resolve() != null) return null;
@@ -62,8 +102,10 @@ record Receivers(Family family, GoType type) {
         return switch (method.result()) {
             case "S", "M" -> base;
             case "int" -> new Receivers(Family.NUMBER, null);
-            case "string" -> new Receivers(Family.STRING, null);
-            case "[]string", "[]E", "[]R" -> new Receivers(Family.SLICE, null);
+            case "string" -> STRING;
+            case "[]string" -> new Receivers(Family.SLICE, null, STRING);
+            case "[]E" -> new Receivers(Family.SLICE, null, base.sliceElement(call));
+            case "[]R" -> new Receivers(Family.SLICE, null);
             case "map[K][]E" -> new Receivers(Family.MAP, null);
             default -> null;
         };

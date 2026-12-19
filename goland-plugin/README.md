@@ -21,8 +21,18 @@ $env:GOLAND_HOME = 'C:\Program Files\JetBrains\GoLand 2025.3'
 
 Alternatively, open this folder as a Gradle project and run `buildPlugin`
 from the IDE's Gradle tool window. The distribution ZIP goes in
-`build/distributions`. Version 0.1.10 checks unreachable-code warnings after
-`if (condition) return value` against GoLand's control flow with braces restored.
+`build/distributions`. Version 0.1.11 recognizes string methods on elements
+of a `split()` result, including indexed elements and values in a range loop.
+
+String methods such as `replace` return a new string. Assign it back to
+the slice if you want to keep the changes.
+
+```go
+lines := text.split("\n")
+for i, line := range lines {
+    lines[i] = line.replace("**", "").replace("`", "")
+}
+```
 Callback type inference runs in the SDK.
 
 1. Open Settings → Plugins → gear menu → Install Plugin from Disk.
