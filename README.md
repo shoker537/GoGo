@@ -29,6 +29,15 @@ fmt.Println(numbers, strings.ToLower(strings.TrimSpace(" Hello ")))
 
 ## Install
 
+### Build the Docker image locally
+
+With Go 1.27.3, prepare dependencies on the host before building the image.
+
+```sh
+go mod vendor
+docker build --network=none --platform linux/amd64 -t gogo:1.27.3-trixie .
+```
+
 ### Windows release archives
 
 GitHub Releases publishes two Windows x64 archives when a `v*` tag is pushed.

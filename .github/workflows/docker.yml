@@ -27,6 +27,18 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+
+      - name: Prepare Go dependencies
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: 'off'
+        run: |
+          go mod vendor
+          git diff --exit-code -- go.mod go.sum
 
       - name: Build GoGo image
         env:
@@ -34,7 +46,7 @@ jobs:
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           image="ghcr.io/${REPOSITORY,,}:1.27.3-trixie"
-          docker build --platform linux/amd64 --tag "$image" \
+          docker build --network=none --platform linux/amd64 --tag "$image" \
             --label "org.opencontainers.image.source=$SOURCE_URL" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
           printf 'IMAGE=%s\n' "$image" >> "$GITHUB_ENV"

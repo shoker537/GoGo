@@ -3,10 +3,10 @@ FROM ${GO_IMAGE} AS builder
 
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
 COPY *.go ./
 COPY extensions/ ./extensions/
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/go .
+COPY vendor/ ./vendor/
+RUN CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off go build -mod=vendor -trimpath -o /out/go .
 
 FROM ${GO_IMAGE}
 RUN mv /usr/local/go/bin/go /usr/local/go/bin/go-original

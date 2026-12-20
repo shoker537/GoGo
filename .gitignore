@@ -2,5 +2,6 @@
 /gogo
 /gogo.exe
 /gogo-sdk/
+/vendor/
 *.test
 *.test.exe
