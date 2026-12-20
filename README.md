@@ -38,6 +38,11 @@ go mod vendor
 docker build --network=none --platform linux/amd64 -t gogo:1.27.3-trixie .
 ```
 
+If GHCR login succeeds but publishing an existing image returns `denied`,
+open the container package's settings. Under **Manage Actions access**, grant
+the repository running the workflow **Write** access, then rerun the workflow.
+The workflow already requests `packages: write` for its `GITHUB_TOKEN`.
+
 ### Windows release archives
 
 GitHub Releases publishes two Windows x64 archives when a `v*` tag is pushed.
