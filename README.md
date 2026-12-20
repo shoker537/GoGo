@@ -45,7 +45,8 @@ The workflow already requests `packages: write` for its `GITHUB_TOKEN`.
 
 ### Windows release archives
 
-GitHub Releases publishes two Windows x64 archives when a `v*` tag is pushed.
+Every push to the default branch builds and publishes two Windows x64
+archives. The workflow creates the release tag automatically.
 The archive names include the version of the underlying Go SDK.
 
 - `gogo-sdk-go1.27.3-windows-amd64.zip` contains the complete GoGo SDK.
