@@ -1,6 +1,6 @@
 # GoGo
 
-GoGo is an enhanced Go sdk with features that allow writing faster and better readable code.
+GoGo is an enhanced Go sdk with features that allow faster writing and making better readable code.
 These features came from other languages, I believe they were supposed to be implemented in GoLang from the outset.
 
 GoGo adds lambda expressions, single-statement `if`, arrow switches, partial returns, early error returns with `Try`
