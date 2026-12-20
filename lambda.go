@@ -142,6 +142,10 @@ func (r *rewriter) lowerLambda(expr *ast.ParenExpr, parents []ast.Node, l lambda
 	}
 	index := slices.Index(call.Args, ast.Expr(expr))
 	t := r.pkg.TypesInfo.TypeOf(call.Fun)
+	if resultHelper(call) == "OrElseGet" && index == 1 && t == nil {
+		// lowerResult derives the supplier signature from the first argument.
+		return nil
+	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok && isStream(sel.Sel.Name) && r.pkg.TypesInfo.Uses[sel.Sel] == nil {
 		// The stream builder knows the element type after each projection.
 		return nil

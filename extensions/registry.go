@@ -46,6 +46,11 @@ func (m Method) Function() (pkg, name string) {
 
 var registry = map[Kind]map[string]Method{
 	Slice: {
+		"first":     {"stream.first", 0, 0, Stream},
+		"last":      {"stream.last", 0, 0, Stream},
+		"skip":      {"stream.skip", 1, 1, Stream},
+		"reversed":  {"stream.reversed", 0, 0, Stream},
+		"shuffled":  {"stream.shuffled", 0, 0, Stream},
 		"filter":    {"stream.filter", 1, 1, Stream},
 		"mapTo":     {"stream.mapTo", 1, 1, Stream},
 		"limit":     {"stream.limit", 1, 1, Stream},

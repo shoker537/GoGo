@@ -65,7 +65,7 @@ func candidates(cfg packages.Config, patterns []string, root string, ov *overlay
 					}
 				case *ast.CallExpr:
 					sel, ok := node.Fun.(*ast.SelectorExpr)
-					if isTry(node) || ok && extensions.Registered(sel.Sel.Name) {
+					if isTry(node) || resultHelper(node) != "" || ok && extensions.Registered(sel.Sel.Name) {
 						files[path] = true
 					}
 				}

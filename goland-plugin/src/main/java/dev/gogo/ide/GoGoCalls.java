@@ -131,7 +131,7 @@ class GoGoCalls {
         int supplied = expressions.size();
         if (supplied == 1 && expressions.getFirst().unwrapParentheses() instanceof GoCallExpr call) {
             var extension = Receivers.method(call);
-            if (extension != null && (extension.name().equals("toInt") || extension.name().equals("findFirst"))) {
+            if (extension != null && (extension.name().equals("toInt") || extension.result().equals("(E, bool)"))) {
                 return Math.max(0, results.size() - 2);
             }
             var types = outputs(call);

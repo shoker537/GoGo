@@ -9,6 +9,11 @@ record Extension(Family family, String name, String parameters, String result, S
     enum Family { SLICE, STRING, MAP, NUMBER }
 
     static final List<Extension> ALL = List.of(
+        new Extension(Family.SLICE, "first", "", "(E, bool)", "stream.first"),
+        new Extension(Family.SLICE, "last", "", "(E, bool)", "stream.last"),
+        new Extension(Family.SLICE, "skip", "n int", "[]E", "stream.skip"),
+        new Extension(Family.SLICE, "reversed", "", "[]E", "stream.reversed"),
+        new Extension(Family.SLICE, "shuffled", "", "[]E", "stream.shuffled"),
         new Extension(Family.SLICE, "filter", "predicate func(E) bool", "[]E", "stream.filter"),
         new Extension(Family.SLICE, "mapTo", "mapper func(E) R", "[]R", "stream.mapTo"),
         new Extension(Family.SLICE, "limit", "n int", "[]E", "stream.limit"),
@@ -61,7 +66,7 @@ record Extension(Family family, String name, String parameters, String result, S
     private static final Set<String> NAMES = ALL.stream().map(Extension::name).collect(Collectors.toUnmodifiableSet());
 
     static boolean isCandidate(String name) {
-        return "Try".equals(name) || NAMES.contains(name);
+        return "Try".equals(name) || ResultHelper.named(name) != null || NAMES.contains(name);
     }
 
     boolean writesBack() {

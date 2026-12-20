@@ -29,6 +29,30 @@ fmt.Println(numbers, strings.ToLower(strings.TrimSpace(" Hello ")))
 
 ## Install
 
+### Windows release archives
+
+GitHub Releases publishes two Windows x64 archives when a `v*` tag is pushed.
+The archive names include the version of the underlying Go SDK.
+
+- `gogo-sdk-go1.27.3-windows-amd64.zip` contains the complete GoGo SDK.
+- `gogo-proxy-go1.27.3-windows-amd64.zip` contains only the replacement
+  `go.exe`. To install it manually, copy the matching official Go SDK,
+  rename the copied `bin/go.exe` to `bin/go-original.exe`, and place the
+  replacement in `bin/go.exe`.
+
+Run the [Windows installer](scripts/install-latest.ps1) to download and install
+the latest stable GitHub release. The script is also attached to each release.
+
+```powershell
+& .\scripts\install-latest.ps1
+& .\scripts\install-latest.ps1 -InstallRoot 'C:\SDKs\GoGo'
+```
+
+By default, the installer uses `$HOME\.gogo\go<version>`. Releases built
+against the same Go version update that directory. A different Go version
+gets a separate directory. The script prints the installed path for use
+as GOROOT in GoLand or for selecting the SDK's `bin` on PATH.
+
 Use a self-contained official host SDK with Go 1.26 or later. Development used
 the Go 1.27.3 Windows SDK sources and cached x/tools v0.52.0. The first build
 may need module downloads. Allow space for a full SDK copy. Choose an unused
@@ -170,6 +194,23 @@ Stock Go parsers, `gofmt` and `go fmt` cannot parse arrow cases directly.
 Use ordinary colons in files that must work with those tools. GoGo changes
 only the temporary overlay and keeps arrow positions aligned with the source.
 
+## Handling a value and an error
+
+Each helper evaluates a call returning `(T, error)` once and returns a single
+`T`. A successful zero value is preserved. The result type must be visible
+at the call site. Existing Go declarations with these names take priority.
+
+```go
+port := Must(strconv.Atoi("8080"))
+port = OrElse(strconv.Atoi(input), 8080)
+port = OrElseGet(strconv.Atoi(input), defaultPort)
+port = OrElseGet(strconv.Atoi(input), () -> 8080)
+```
+
+- `Must(call)` panics with the original error on failure.
+- `OrElse(call, value)` evaluates the fallback value after the call, even on success.
+- `OrElseGet(call, supplier)` evaluates and invokes the `func() T` supplier only on failure.
+
 ## Propagating errors with Try
 
 ```go
@@ -232,6 +273,9 @@ result := numbers.
 sum := numbers.reduce(0, (total, n) -> total + n)
 first, ok := numbers.filter(n -> n > 10).findFirst()
 byParity := numbers.groupBy(n -> n % 2)
+page := numbers.skip(3).limit(3)
+tail, found := numbers.last()
+sample := numbers.shuffled().limit(3)
 labels := numbers.mapTo(func(n int) string { return strconv.Itoa(n) })
 ```
 
@@ -246,15 +290,19 @@ before their result type is known.
 | `mapTo(mapper)` | Transform each element, possibly changing its type. |
 | `distinct()` | Keep the first occurrence of each comparable value using Go map equality. |
 | `limit(n)` | Keep at most n elements at this stage. Nonpositive limits yield none. |
+| `skip(n)` | Drop the first n elements at this stage. Nonpositive counts drop none. |
+| `reversed()` | Reverse a shallow copy, preserving the original slice. |
+| `shuffled()` | Shuffle a shallow copy with `math/rand/v2.Shuffle`. |
 | `sorted()` | Sort a copy of ordered elements in ascending order. |
 | `toSlice()` | Collect into a new slice, including a non-nil empty slice for no matches. |
 | `reduce(initial, combine)` | Fold from left to right with `combine(accumulator, element)`. Empty input returns the initial value. |
 | `anyMatch(predicate)` | Stop at the first match. False on empty input. |
 | `allMatch(predicate)` | Stop at the first failure. True on empty input. |
-| `findFirst()` | Return the first element and true, or the element type's zero value and false. |
+| `first()`, `findFirst()` | Return the first element and true, or the element type's zero value and false. |
+| `last()` | Return the last element and true, or the element type's zero value and false. |
 | `groupBy(key)` | Return a map from comparable keys to slices in encounter order. |
 
-[stream.go](stream.go) combines consecutive filter, projection, distinct and
+[stream.go](stream.go) combines consecutive filter, projection, distinct, skip and
 limit operations with their consumer in one loop. Ending a chain without
 an explicit consumer collects a slice. Sorting materializes the slice before
 later operations. Callbacks run per element in pipeline order. The receiver

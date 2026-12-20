@@ -76,7 +76,7 @@ record Receivers(Family family, GoType type, Receivers element) {
                 var input = wrapped ? GoGoCalls.tryInput(call) : call;
                 if (index < 0 || input == null) return null;
                 var conversion = method(input, depth - 1);
-                if (!wrapped && index == 0 && conversion != null && conversion.name().equals("findFirst")
+                if (!wrapped && index == 0 && conversion != null && conversion.result().equals("(E, bool)")
                         && input.getExpression() instanceof GoReferenceExpression ref
                         && ref.getQualifier() instanceof GoExpression receiver) {
                     var source = infer(receiver, depth - 1);
@@ -93,7 +93,17 @@ record Receivers(Family family, GoType type, Receivers element) {
             if (def.getParent() instanceof GoVarSpec spec && spec.getType() != null) return null;
             if (init != null) return infer(init, depth - 1);
         }
-        if (!(expr instanceof GoCallExpr call) || !(call.getExpression() instanceof GoReferenceExpression ref)
+        if (!(expr instanceof GoCallExpr call)) return null;
+        var helper = ResultHelper.of(call);
+        if (helper != null) {
+            var input = helper.input(call);
+            if (input == null) return null;
+            var conversion = method(input, depth - 1);
+            if (conversion != null && conversion.name().equals("toInt")) return new Receivers(Family.NUMBER, null);
+            var outputs = GoGoCalls.outputs(input);
+            return outputs.size() == 2 && GoGoCalls.returnsError(outputs, input) ? typed(outputs.getFirst(), expr) : null;
+        }
+        if (!(call.getExpression() instanceof GoReferenceExpression ref)
                 || !(ref.getQualifier() instanceof GoExpression receiver) || ref.resolve() != null) return null;
         var base = infer(receiver, depth - 1);
         if (base == null) return null;

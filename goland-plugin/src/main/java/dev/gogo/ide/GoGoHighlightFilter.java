@@ -40,6 +40,6 @@ public final class GoGoHighlightFilter implements HighlightInfoFilter {
         if (ref.getRawQualifier() == null && GoGoSyntax.lambdaParameter(go, offset, name)) return false;
         if (!Extension.isCandidate(name) || !(ref.getParent() instanceof GoCallExpr call)
                 || call.getExpression() != ref) return true;
-        return !GoGoCalls.isTry(call) && Receivers.method(call) == null;
+        return !GoGoCalls.isTry(call) && ResultHelper.of(call) == null && Receivers.method(call) == null;
     }
 }

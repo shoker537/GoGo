@@ -29,7 +29,7 @@ func (r *rewriter) lowerChoice(c *ast.CallExpr) error {
 		if yesOK && noOK && info.Uses[yes] == types.Universe.Lookup("true") &&
 			info.Uses[no] == types.Universe.Lookup("false") &&
 			(condition == types.Typ[types.Bool] || condition == types.Typ[types.UntypedBool]) {
-			r.replaceChoice(c, "("+part(0)+")")
+			r.replaceExpression(c, "("+part(0)+")")
 			return nil
 		}
 	}
@@ -65,11 +65,11 @@ func (r *rewriter) lowerChoice(c *ast.CallExpr) error {
 	if err != nil {
 		return err
 	}
-	r.replaceChoice(c, "func() "+name+" { "+body+" }()")
+	r.replaceExpression(c, "func() "+name+" { "+body+" }()")
 	return nil
 }
 
-func (r *rewriter) replaceChoice(c *ast.CallExpr, text string) {
+func (r *rewriter) replaceExpression(c *ast.CallExpr, text string) {
 	start, end := r.tf.Offset(c.Pos()), r.tf.Offset(c.End())
 	if n := strings.Count(string(r.src[start:end]), "\n") - strings.Count(text, "\n"); n > 0 {
 		text = "/*" + strings.Repeat("\n", n) + "*/" + text

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.gogo"
-version = "0.1.11"
+version = "0.1.12"
 
 val goLandHome = providers.gradleProperty("goLandHome")
     .orElse(providers.environmentVariable("GOLAND_HOME"))

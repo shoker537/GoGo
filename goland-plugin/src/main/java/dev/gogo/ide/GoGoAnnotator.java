@@ -27,6 +27,14 @@ public final class GoGoAnnotator implements Annotator {
 
         var id = ref.getIdentifier();
         if (!Extension.isCandidate(id.getText()) || !GoGoProject.enabled(call.getContainingFile())) return;
+        var helper = ResultHelper.of(call);
+        if (helper != null) {
+            highlight(holder, id, GoSyntaxHighlightingColors.BUILTIN_FUNCTION_CALL, "GoGo · " + helper.hint);
+            if (call.getArgumentList().getRparen() != null && helper.input(call) == null) {
+                error(holder, id, "Expected " + helper.name() + "(" + helper.parameters + ")");
+            }
+            return;
+        }
         if (GoGoCalls.isTry(call)) {
             highlight(holder, id, GoSyntaxHighlightingColors.BUILTIN_FUNCTION_CALL,
                     "GoGo · Return the error and zero values on failure");

@@ -24,7 +24,7 @@ type streamStage struct {
 // terminal operations produce ordinary Go values for the next rewrite pass.
 func (r *rewriter) streamCall(c *ast.CallExpr, parents []ast.Node) error {
 	switch c.Fun.(*ast.SelectorExpr).Sel.Name {
-	case "filter", "mapTo", "distinct", "limit":
+	case "filter", "mapTo", "distinct", "limit", "skip":
 		if n := len(parents); n >= 2 {
 			sel, ok := parents[n-1].(*ast.SelectorExpr)
 			outer, called := parents[n-2].(*ast.CallExpr)
@@ -47,7 +47,7 @@ func (r *rewriter) streamCall(c *ast.CallExpr, parents []ast.Node) error {
 		}
 		if len(stages) > 0 {
 			switch sel.Sel.Name {
-			case "filter", "mapTo", "distinct", "limit":
+			case "filter", "mapTo", "distinct", "limit", "skip":
 			default:
 				return nil
 			}
@@ -112,9 +112,19 @@ func (b *streamBuilder) emit(base ast.Expr, stages []streamStage) error {
 		}
 	}
 	if b.result == "" {
-		if err := b.collect(stages[len(stages)-1].name == "sorted"); err != nil {
+		if err := b.collect(stages[len(stages)-1].name); err != nil {
 			return err
 		}
+	}
+	if len(stages) == 1 && stages[0].name == "last" {
+		// A bare last() needs only the final element, even on large slices.
+		if _, err := b.function("", "len", base.Pos()); err != nil {
+			return err
+		}
+		if _, err := b.function("", "max", base.Pos()); err != nil {
+			return err
+		}
+		input += "[max(0,len(" + input + ")-1):]"
 	}
 	code := fmt.Sprintf("func(%s) %s { %s for _, %s := range %s { %s %s }; %s }(%s)",
 		strings.Join(b.params, ", "), b.result, b.setup.String(), first, input, b.guard.String(), b.loop.String(), b.finish.String(), strings.Join(b.args, ", "))
@@ -122,7 +132,7 @@ func (b *streamBuilder) emit(base ast.Expr, stages []streamStage) error {
 	return nil
 }
 
-func (b *streamBuilder) collect(sorted bool) error {
+func (b *streamBuilder) collect(operation string) error {
 	elem, err := b.visibleTypeName(b.element, b.root.Pos())
 	if err != nil {
 		return err
@@ -136,12 +146,28 @@ func (b *streamBuilder) collect(sorted bool) error {
 	b.result = "[]" + elem
 	fmt.Fprintf(&b.setup, "%s := make(%s, 0); ", out, b.result)
 	fmt.Fprintf(&b.loop, "%s = append(%s, %s); ", out, out, b.item)
-	if sorted {
-		sort, err := b.function("slices", "Sort", b.root.Pos())
+	switch operation {
+	case "sorted", "reversed":
+		method := "Sort"
+		if operation == "reversed" {
+			method = "Reverse"
+		}
+		fn, err := b.function("slices", method, b.root.Pos())
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(&b.finish, "%s(%s); ", sort, out)
+		fmt.Fprintf(&b.finish, "%s(%s); ", fn, out)
+	case "shuffled":
+		for _, name := range []string{"len", "int"} {
+			if _, err := b.function("", name, b.root.Pos()); err != nil {
+				return err
+			}
+		}
+		shuffle, err := b.function("math/rand/v2", "Shuffle", b.root.Pos())
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&b.finish, "%[1]s(len(%[2]s), func(i,j int){ %[2]s[i], %[2]s[j] = %[2]s[j], %[2]s[i] }); ", shuffle, out)
 	}
 	b.finish.WriteString("return " + out)
 	return nil
@@ -155,13 +181,17 @@ func (b *streamBuilder) stage(s streamStage) error {
 	}
 	args := s.call.Args
 	switch s.name {
-	case "sorted", "toSlice":
+	case "sorted", "toSlice", "reversed", "shuffled":
 		return nil
-	case "limit":
+	case "limit", "skip":
 		if _, err := b.function("", "int", pos); err != nil {
 			return err
 		}
 		count := b.bind("int", b.source(args[0]))
+		if s.name == "skip" {
+			fmt.Fprintf(&b.loop, "if %s > 0 { %s--; continue }; ", count, count)
+			return nil
+		}
 		fmt.Fprintf(&b.guard, "if %s <= 0 { break }; ", count)
 		b.loop.WriteString(count + "--; ")
 	case "distinct":
@@ -239,7 +269,7 @@ func (b *streamBuilder) stage(s streamStage) error {
 		}
 		fmt.Fprintf(&b.loop, "%s = %s(%s, %s); ", acc, fn, acc, b.item)
 		b.finish.WriteString("return " + acc)
-	case "findFirst":
+	case "findFirst", "first", "last":
 		for _, name := range []string{"bool", "true", "false"} {
 			if _, err := b.function("", name, pos); err != nil {
 				return err
@@ -247,6 +277,13 @@ func (b *streamBuilder) stage(s streamStage) error {
 		}
 		b.result = "(" + elem + ", bool)"
 		zero := b.fresh("Zero")
+		if s.name == "last" {
+			found := b.fresh("Found")
+			fmt.Fprintf(&b.setup, "var %s %s; %s := false; ", zero, elem, found)
+			fmt.Fprintf(&b.loop, "%s, %s = %s, true; ", zero, found, b.item)
+			fmt.Fprintf(&b.finish, "return %s, %s", zero, found)
+			return nil
+		}
 		fmt.Fprintf(&b.loop, "return %s, true; ", b.item)
 		fmt.Fprintf(&b.finish, "var %s %s; return %s, false", zero, elem, zero)
 	}

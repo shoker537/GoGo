@@ -201,7 +201,7 @@ func (r *rewriter) function(pkg, name string, pos token.Pos) (string, error) {
 			return obj.Name() + "." + name, nil
 		}
 	}
-	alias := r.fresh(pkg)
+	alias := r.fresh(strings.ReplaceAll(pkg, "/", "_"))
 	r.imports[pkg] = alias
 	r.added = append(r.added, pkg)
 	return alias + "." + name, nil
@@ -213,6 +213,9 @@ func (r *rewriter) call(c *ast.CallExpr, parents []ast.Node) error {
 	}
 	if isTry(c) {
 		return r.lowerTry(c, parents)
+	}
+	if name := resultHelper(c); name != "" {
+		return r.lowerResult(c, name)
 	}
 	sel, ok := c.Fun.(*ast.SelectorExpr)
 	if !ok {

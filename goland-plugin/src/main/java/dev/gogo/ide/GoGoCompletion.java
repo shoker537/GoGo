@@ -30,15 +30,26 @@ public final class GoGoCompletion extends CompletionContributor {
                         .withTypeText(type, true)
                         .withInsertHandler(ParenthesesInsertHandler.getInstance(!item.parameters().isEmpty())));
             }
-        } else if (ref.getRawQualifier() == null && GoGoCalls.canTry(ref)
-                && parameters.getOriginalFile() instanceof GoFile file
-                && file.getFunctions("Try").isEmpty() && file.getVars("Try").isEmpty()
-                && file.getTypes("Try").isEmpty() && file.getConstants("Try").isEmpty()) {
+        } else if (ref.getRawQualifier() == null && parameters.getOriginalFile() instanceof GoFile file) {
+            for (var helper : ResultHelper.values()) {
+                if (!available(file, helper.name())) continue;
+                result.addElement(LookupElementBuilder.create(helper.name())
+                        .withIcon(AllIcons.Nodes.Function)
+                        .withTailText("(" + helper.parameters + ")  ·  GoGo", true)
+                        .withTypeText("T", true)
+                        .withInsertHandler(ParenthesesInsertHandler.WITH_PARAMETERS));
+            }
+            if (!GoGoCalls.canTry(ref) || !available(file, "Try")) return;
             result.addElement(LookupElementBuilder.create("Try")
                     .withIcon(AllIcons.Nodes.Function)
                     .withTailText("(call)  ·  GoGo", true)
                     .withTypeText("propagate error", true)
                     .withInsertHandler(ParenthesesInsertHandler.WITH_PARAMETERS));
         }
+    }
+
+    private static boolean available(GoFile file, String name) {
+        return file.getFunctions(name).isEmpty() && file.getVars(name).isEmpty()
+                && file.getTypes(name).isEmpty() && file.getConstants(name).isEmpty();
     }
 }
